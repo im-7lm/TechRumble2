@@ -1,18 +1,29 @@
 #include <Arduino.h>
+#include "Controller.h"
 
-// put function declarations here:
-int myFunction(int, int);
+void setup()
+{
+  Serial.begin(115200);
 
-void setup() {
-  // put your setup code here, to run once:
-  int result = myFunction(2, 3);
+  Controller_Init();
+
+  Serial.println("TechRumble System Started!");
 }
 
-void loop() {
-  // put your main code here, to run repeatedly:
-}
+void loop()
+{
+  Controller_Update();
 
-// put function definitions here:
-int myFunction(int x, int y) {
-  return x + y;
+  ControllerData input = Controller_GetData();
+
+  if (input.connected)
+  {
+    Serial.print("Car X: ");
+    Serial.print(input.carX);
+
+    Serial.print(" | Car Y: ");
+    Serial.println(input.carY);
+  }
+
+  delay(50);
 }
