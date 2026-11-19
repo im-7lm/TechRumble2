@@ -6,5 +6,6 @@
 
 void Arm_Init();
 void Arm_Update(ControllerData input);
+void Arm_ApplyOutputs();
 
 #endif

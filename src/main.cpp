@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include "Controller.h"
+#include "Arm.h"
 
 void setup()
 {
@@ -16,14 +17,5 @@ void loop()
 
   ControllerData input = Controller_GetData();
 
-  if (input.connected)
-  {
-    Serial.print("Car X: ");
-    Serial.print(input.carX);
-
-    Serial.print(" | Car Y: ");
-    Serial.println(input.carY);
-  }
-
-  delay(50);
+  Arm_Update(input);
 }
