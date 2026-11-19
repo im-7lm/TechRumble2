@@ -2,7 +2,6 @@
 
 // ==========================================
 // Pin Configuration
-// Temporary pins - can be changed later
 // ==========================================
 
 // Shared Standby Pin
