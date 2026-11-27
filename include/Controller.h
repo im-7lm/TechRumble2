@@ -8,6 +8,9 @@ typedef struct
     int8_t carX;
     int8_t carY;
 
+    int8_t carLeftX;
+    int8_t carRightY;
+
     bool baseLeft;
     bool baseRight;
 
@@ -20,6 +23,7 @@ typedef struct
     bool modeButton;
     bool startButton;
     bool stopButton;
+    bool testButton;
 
     bool connected;
 

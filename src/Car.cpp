@@ -4,51 +4,34 @@
 // Pin Configuration
 // ==========================================
 
-// Shared Standby Pin
-#define STBY_PIN 4
+// Left Channel
+#define LEFT_IN1 19
+#define LEFT_IN2 18
+#define LEFT_PWM 23
 
-// Driver 1 - Left Side
-#define LEFT_FRONT_IN1 13
-#define LEFT_FRONT_IN2 14
-#define LEFT_FRONT_PWM 16
-
-#define LEFT_REAR_IN1 17
-#define LEFT_REAR_IN2 18
-#define LEFT_REAR_PWM 19
-
-// Driver 2 - Right Side
-#define RIGHT_FRONT_IN1 23
-#define RIGHT_FRONT_IN2 25
-#define RIGHT_FRONT_PWM 26
-
-#define RIGHT_REAR_IN1 27
-#define RIGHT_REAR_IN2 32
-#define RIGHT_REAR_PWM 33
+// Right Channel
+#define RIGHT_IN1 16
+#define RIGHT_IN2 4
+#define RIGHT_PWM 17
 
 // ==========================================
 // PWM Configuration
 // ==========================================
 
-#define PWM_FREQUENCY 20000
+#define PWM_FREQUENCY 5000
 #define PWM_RESOLUTION 8
 
 #define PWM_MAX 255
 
-#define LEFT_FRONT_PWM_CHANNEL 0
-#define LEFT_REAR_PWM_CHANNEL 1
-#define RIGHT_FRONT_PWM_CHANNEL 2
-#define RIGHT_REAR_PWM_CHANNEL 3
+#define LEFT_PWM_CHANNEL 0
+#define RIGHT_PWM_CHANNEL 1
 
 // ==========================================
 // Motor Direction Configuration
-// Change after physical testing
 // ==========================================
 
-#define LEFT_FRONT_INVERTED false
-#define LEFT_REAR_INVERTED false
-
-#define RIGHT_FRONT_INVERTED false
-#define RIGHT_REAR_INVERTED false
+#define LEFT_INVERTED false
+#define RIGHT_INVERTED false
 
 // ==========================================
 // Motor Control Function
@@ -61,7 +44,7 @@ static void Motor_Write(
     int speed,
     bool inverted)
 {
-    // Apply motor inversion if needed
+    // Apply inversion
     if (inverted)
         speed = -speed;
 
@@ -79,24 +62,22 @@ static void Motor_Write(
         return;
     }
 
-    // Forward direction
+    // Forward
     if (speed > 0)
     {
         digitalWrite(in1, HIGH);
         digitalWrite(in2, LOW);
     }
 
-    // Reverse direction
+    // Reverse
     else
     {
         digitalWrite(in1, LOW);
         digitalWrite(in2, HIGH);
     }
 
-    // Set motor speed
-    int pwmValue = abs(speed);
-
-    ledcWrite(pwmChannel, pwmValue);
+    // Apply PWM
+    ledcWrite(pwmChannel, abs(speed));
 }
 
 // ==========================================
@@ -105,42 +86,22 @@ static void Motor_Write(
 
 void Car_Init()
 {
-    // Configure Standby
-    pinMode(STBY_PIN, OUTPUT);
+    // Direction Pins
+    pinMode(LEFT_IN1, OUTPUT);
+    pinMode(LEFT_IN2, OUTPUT);
 
-    digitalWrite(STBY_PIN, LOW);
+    pinMode(RIGHT_IN1, OUTPUT);
+    pinMode(RIGHT_IN2, OUTPUT);
 
-    // Configure Direction Pins
-    pinMode(LEFT_FRONT_IN1, OUTPUT);
-    pinMode(LEFT_FRONT_IN2, OUTPUT);
+    // Configure PWM
+    ledcSetup(LEFT_PWM_CHANNEL, PWM_FREQUENCY, PWM_RESOLUTION);
+    ledcSetup(RIGHT_PWM_CHANNEL, PWM_FREQUENCY, PWM_RESOLUTION);
 
-    pinMode(LEFT_REAR_IN1, OUTPUT);
-    pinMode(LEFT_REAR_IN2, OUTPUT);
+    // Attach PWM Pins
+    ledcAttachPin(LEFT_PWM, LEFT_PWM_CHANNEL);
+    ledcAttachPin(RIGHT_PWM, RIGHT_PWM_CHANNEL);
 
-    pinMode(RIGHT_FRONT_IN1, OUTPUT);
-    pinMode(RIGHT_FRONT_IN2, OUTPUT);
-
-    pinMode(RIGHT_REAR_IN1, OUTPUT);
-    pinMode(RIGHT_REAR_IN2, OUTPUT);
-
-    // Configure PWM Channels
-    ledcSetup(LEFT_FRONT_PWM_CHANNEL, PWM_FREQUENCY, PWM_RESOLUTION);
-    ledcSetup(LEFT_REAR_PWM_CHANNEL, PWM_FREQUENCY, PWM_RESOLUTION);
-
-    ledcSetup(RIGHT_FRONT_PWM_CHANNEL, PWM_FREQUENCY, PWM_RESOLUTION);
-    ledcSetup(RIGHT_REAR_PWM_CHANNEL, PWM_FREQUENCY, PWM_RESOLUTION);
-
-    // Attach PWM Channels to Pins
-    ledcAttachPin(LEFT_FRONT_PWM, LEFT_FRONT_PWM_CHANNEL);
-    ledcAttachPin(LEFT_REAR_PWM, LEFT_REAR_PWM_CHANNEL);
-
-    ledcAttachPin(RIGHT_FRONT_PWM, RIGHT_FRONT_PWM_CHANNEL);
-    ledcAttachPin(RIGHT_REAR_PWM, RIGHT_REAR_PWM_CHANNEL);
-
-    // Enable Motor Drivers
-    digitalWrite(STBY_PIN, HIGH);
-
-    // Stop all motors initially
+    // Stop motors initially
     Car_Stop();
 }
 
@@ -153,35 +114,21 @@ void Car_Move(int leftSpeed, int rightSpeed)
     leftSpeed = constrain(leftSpeed, -PWM_MAX, PWM_MAX);
     rightSpeed = constrain(rightSpeed, -PWM_MAX, PWM_MAX);
 
-    // Left Motors
+    // Left Channel
     Motor_Write(
-        LEFT_FRONT_IN1,
-        LEFT_FRONT_IN2,
-        LEFT_FRONT_PWM_CHANNEL,
+        LEFT_IN1,
+        LEFT_IN2,
+        LEFT_PWM_CHANNEL,
         leftSpeed,
-        LEFT_FRONT_INVERTED);
+        LEFT_INVERTED);
 
+    // Right Channel
     Motor_Write(
-        LEFT_REAR_IN1,
-        LEFT_REAR_IN2,
-        LEFT_REAR_PWM_CHANNEL,
-        leftSpeed,
-        LEFT_REAR_INVERTED);
-
-    // Right Motors
-    Motor_Write(
-        RIGHT_FRONT_IN1,
-        RIGHT_FRONT_IN2,
-        RIGHT_FRONT_PWM_CHANNEL,
+        RIGHT_IN1,
+        RIGHT_IN2,
+        RIGHT_PWM_CHANNEL,
         rightSpeed,
-        RIGHT_FRONT_INVERTED);
-
-    Motor_Write(
-        RIGHT_REAR_IN1,
-        RIGHT_REAR_IN2,
-        RIGHT_REAR_PWM_CHANNEL,
-        rightSpeed,
-        RIGHT_REAR_INVERTED);
+        RIGHT_INVERTED);
 }
 
 // ==========================================

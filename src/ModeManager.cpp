@@ -1,23 +1,74 @@
 #include "ModeManager.h"
+
 #include "Controller.h"
 #include "Car.h"
 #include "ManualMode.h"
+#include "RGBLed.h"
 
-// Current Robot Mode
 static RobotMode currentMode = MODE_MANUAL;
 
-// Button States
+static bool modeRunning = false;
+
 static bool previousModeButton = false;
 static bool previousStartButton = false;
 
-// Autonomous Mode State
-static bool autonomousRunning = false;
+static const char *ModeManager_GetModeName()
+{
+    switch (currentMode)
+    {
+    case MODE_MANUAL:
+        return "MANUAL";
+
+    case MODE_LINE_FOLLOWER:
+        return "LINE FOLLOWER";
+
+    case MODE_MAZE_SOLVER:
+        return "MAZE SOLVER";
+
+    default:
+        return "UNKNOWN";
+    }
+}
+
+static void ModeManager_PrintStatus()
+{
+    Serial.println("-------------------------");
+
+    Serial.print("Current Mode: ");
+    Serial.println(ModeManager_GetModeName());
+
+    Serial.print("Status: ");
+
+    if (modeRunning)
+        Serial.println("RUNNING");
+    else
+        Serial.println("READY");
+
+    Serial.println("-------------------------");
+}
+
+static void ModeManager_NextMode()
+{
+    switch (currentMode)
+    {
+    case MODE_MANUAL:
+        currentMode = MODE_LINE_FOLLOWER;
+        break;
+
+    case MODE_LINE_FOLLOWER:
+        currentMode = MODE_MAZE_SOLVER;
+        break;
+
+    case MODE_MAZE_SOLVER:
+        currentMode = MODE_MANUAL;
+        break;
+    }
+}
 
 void ModeManager_Init()
 {
     currentMode = MODE_MANUAL;
-
-    autonomousRunning = false;
+    modeRunning = false;
 
     previousModeButton = false;
     previousStartButton = false;
@@ -25,90 +76,100 @@ void ModeManager_Init()
     Car_Stop();
 
     ManualMode_Init();
+
+    RGBLed_Init();
+    RGBLed_Update(currentMode, modeRunning);
+
+    ModeManager_PrintStatus();
 }
 
 void ModeManager_Update()
 {
     ControllerData input = Controller_GetData();
 
-    // Stop everything if controller is disconnected
+    // Controller Disconnected
     if (!input.connected)
     {
         Car_Stop();
-
-        autonomousRunning = false;
+        modeRunning = false;
 
         previousModeButton = false;
         previousStartButton = false;
 
+        RGBLed_Update(currentMode, modeRunning);
+
         return;
     }
 
-    // Detect OPTIONS button press
-    bool modePressed = input.modeButton && !previousModeButton;
+    // Detect Button Presses
+    bool modePressed =
+        input.modeButton && !previousModeButton;
 
-    if (modePressed)
+    bool startPressed =
+        input.startButton && !previousStartButton;
+
+    // Emergency Stop
+    if (input.stopButton)
     {
-        Car_Stop();
-
-        autonomousRunning = false;
-
-        switch (currentMode)
+        if (modeRunning)
         {
-        case MODE_MANUAL:
-            currentMode = MODE_LINE_FOLLOWER;
-            break;
+            Car_Stop();
+            modeRunning = false;
 
-        case MODE_LINE_FOLLOWER:
-            currentMode = MODE_MAZE_SOLVER;
-            break;
+            Serial.println("MODE STOPPED!");
 
-        case MODE_MAZE_SOLVER:
-            currentMode = MODE_MANUAL;
-            ManualMode_Init();
-            break;
+            ModeManager_PrintStatus();
         }
     }
 
-    // Detect CROSS button press
-    bool startPressed = input.startButton && !previousStartButton;
-
-    if (startPressed && currentMode != MODE_MANUAL)
+    // Change Mode
+    else if (modePressed)
     {
-        autonomousRunning = true;
+        Car_Stop();
+        modeRunning = false;
+
+        ModeManager_NextMode();
+
+        ModeManager_PrintStatus();
     }
 
-    // Stop current mode
-    if (input.stopButton)
+    // Start Selected Mode
+    else if (startPressed && !modeRunning)
     {
-        autonomousRunning = false;
+        modeRunning = true;
+
+        Serial.println("MODE STARTED!");
+
+        ModeManager_PrintStatus();
+    }
+
+    // Execute Selected Mode
+    if (modeRunning)
+    {
+        switch (currentMode)
+        {
+        case MODE_MANUAL:
+            ManualMode_Update();
+            break;
+
+        case MODE_LINE_FOLLOWER:
+            // LineFollower_Update() will be added later.
+            break;
+
+        case MODE_MAZE_SOLVER:
+            // MazeSolver_Update() will be added later.
+            break;
+        }
+    }
+    else
+    {
         Car_Stop();
     }
 
-    // Update current mode
-    switch (currentMode)
-    {
-    case MODE_MANUAL:
+    // Update RGB LED
+    RGBLed_Update(currentMode, modeRunning);
 
-        if (!input.stopButton)
-            ManualMode_Update();
-
-        break;
-
-    case MODE_LINE_FOLLOWER:
-
-        // LineFollower_Update() will be added later.
-
-        break;
-
-    case MODE_MAZE_SOLVER:
-
-        // MazeSolver_Update() will be added later.
-
-        break;
-    }
-
-    // Save current button states
+    // Save Button States
     previousModeButton = input.modeButton;
     previousStartButton = input.startButton;
 }

@@ -24,7 +24,7 @@ static Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver(0x40);
 #define GRIPPER_MAX_ANGLE 180
 
 // Movement settings
-#define ARM_STEP 1
+#define ARM_STEP 4
 #define ARM_UPDATE_INTERVAL 20
 
 // Current servo angles

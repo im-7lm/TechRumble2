@@ -23,6 +23,9 @@ void Controller_Update()
     controllerData.carX = PS4.RStickX();
     controllerData.carY = PS4.RStickY();
 
+    controllerData.carLeftX = PS4.LStickX();
+    controllerData.carRightY = PS4.LStickY();
+
     controllerData.baseLeft = PS4.Left();
     controllerData.baseRight = PS4.Right();
 
@@ -35,6 +38,7 @@ void Controller_Update()
     controllerData.modeButton = PS4.Options();
     controllerData.startButton = PS4.Cross();
     controllerData.stopButton = PS4.Circle();
+    controllerData.testButton = PS4.Triangle();
 }
 
 ControllerData Controller_GetData()
