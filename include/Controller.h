@@ -9,7 +9,7 @@ typedef struct
     int8_t carY;
 
     int8_t carLeftX;
-    int8_t carRightY;
+    int8_t carLeftY;
 
     bool baseLeft;
     bool baseRight;

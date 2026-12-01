@@ -1,34 +1,42 @@
 #include <Arduino.h>
-// #include "Controller.h"
-// #include "Arm.h"
-// #include "Car.h"
-// #include "ModeManager.h"
+#include <PS4Controller.h>
 
-#include "Maze.h"
+#define PS4_MAC "90:cd:b6:fa:69:e0"
 
 void setup()
 {
   Serial.begin(115200);
 
-  // Controller_Init();
-  // Car_Init();
-  // Arm_Init();
-
-  // ModeManager_Init();
-
-  Serial.println("TechRumble System Started!");
+  PS4.begin(PS4_MAC);
+  Serial.println("Waiting for PS4 Controller...");
 }
 
 void loop()
 {
-  // Controller_Update();
-  // ModeManager_Update();
+  static bool previousState = false;
 
-  // ControllerData input = Controller_GetData();
+  bool connected = PS4.isConnected();
 
-  // Arm_Update(input);
+  if (connected != previousState)
+  {
+    previousState = connected;
 
-  // Arm_ApplyOutputs();
+    if (connected)
+    {
+      Serial.println("CONNECTED!");
+    }
+    else
+    {
+      Serial.println("DISCONNECTED!");
+    }
+  }
 
-  // Car_Move(input.carrX, input.carrY);
+  if (connected)
+  {
+    Serial.printf("X: %d | Y: %d\n",
+                  PS4.RStickX(),
+                  PS4.RStickY());
+  }
+
+  delay(100);
 }

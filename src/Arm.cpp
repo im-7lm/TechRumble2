@@ -27,7 +27,7 @@ static Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver(0x40);
 #define ARM_STEP 4
 #define ARM_UPDATE_INTERVAL 20
 
-// Current servo angles
+// deafult servo angles
 static int baseAngle = 90;
 static int shoulderAngle = 90;
 static int gripperAngle = 90;

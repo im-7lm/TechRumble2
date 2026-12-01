@@ -1,7 +1,9 @@
 #include "Controller.h"
 #include <PS4Controller.h>
 
-#define PS4_MAC "ec:64:c9:7b:78:42"
+// #define PS4_MAC "ec:64:c9:7b:78:42"
+
+#define PS4_MAC "90:cd:b6:fa:69:e0"
 
 static ControllerData controllerData;
 
@@ -24,7 +26,7 @@ void Controller_Update()
     controllerData.carY = PS4.RStickY();
 
     controllerData.carLeftX = PS4.LStickX();
-    controllerData.carRightY = PS4.LStickY();
+    controllerData.carLeftY = PS4.LStickY();
 
     controllerData.baseLeft = PS4.Left();
     controllerData.baseRight = PS4.Right();
