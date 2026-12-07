@@ -8,23 +8,24 @@
 // =================================================
 
 // IR Sensor Pins (Left to Right)
-
-// * Read 1 when nothing is infront of it and 0 when there is an object infront of it
 #define S1_PIN 36
 #define S2_PIN 39
 #define S3_PIN 34
 #define S4_PIN 35
 #define S5_PIN 32
 
+#define SENSOR_COUNT 5
+
 // Sensor Logic
 #define BLACK HIGH
 
-// Sensor Weights
-const int SENSOR_WEIGHTS[5] = {-2, -1, 0, 1, 2};
+// Sensor Weights (Left to Right)
+const int SENSOR_WEIGHTS[SENSOR_COUNT] = {
+    -2, -1, 0, 1, 2};
 
 // PID Constants
 float KP = 30.0;
-float KI = 20;
+float KI = 20.0;
 float KD = 0.0;
 
 // Motor Configuration
@@ -99,7 +100,7 @@ static bool CalculateError(bool sensors[])
     int weightedSum = 0;
     int activeSensors = 0;
 
-    for (int i = 0; i < 5; i++)
+    for (int i = 0; i < SENSOR_COUNT; i++)
     {
         if (sensors[i])
         {
@@ -177,7 +178,7 @@ void LineFollower_Update()
 
     previousTime = currentTime;
 
-    bool sensors[5];
+    bool sensors[SENSOR_COUNT];
 
     ReadSensors(sensors);
 

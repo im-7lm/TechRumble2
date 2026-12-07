@@ -2,10 +2,6 @@
 #include "Controller.h"
 #include "Car.h"
 
-// Joystick Configuration
-#define JOYSTICK_DEADZONE 15
-
-// Speed Configuration
 #define MAX_SPEED 255
 
 void ManualMode_Init()
@@ -24,19 +20,25 @@ void ManualMode_Update()
         return;
     }
 
-    // Convert Joystick values
-    int throttle = -input.carY;
-    int steering = input.carX;
+    // D-Pad Control
+    int throttle = 0;
+    int steering = 0;
 
-    // Apply Deadzone
-    if (abs(throttle) < JOYSTICK_DEADZONE)
-        throttle = 0;
+    if (input.carForward)
+        throttle = MAX_SPEED;
 
-    if (abs(steering) < JOYSTICK_DEADZONE)
-        steering = 0;
+    else if (input.carBackward)
+        throttle = -MAX_SPEED;
+
+    if (input.carTurnRight)
+        steering = MAX_SPEED;
+
+    else if (input.carTurnLeft)
+        steering = -MAX_SPEED;
+
     // Calculate Motor Speeds
-    int leftSpeed = throttle + steering;
-    int rightSpeed = throttle - steering;
+    int leftSpeed = throttle - steering;
+    int rightSpeed = throttle + steering;
 
     // Normalize Motor Speeds
     int maxSpeed = max(abs(leftSpeed), abs(rightSpeed));

@@ -1,10 +1,8 @@
-#include <Arduino.h>
 #include "Maze.h"
 #include "Car.h"
 
-// ==========================================
-// Ultrasonic Pins
-// ==========================================
+/* ================= SENSOR PINS ================= */
+
 #define LEFT_TRIG_PIN 33
 #define LEFT_ECHO_PIN 27
 
@@ -14,160 +12,259 @@
 #define RIGHT_TRIG_PIN 26
 #define RIGHT_ECHO_PIN 13
 
-// ==========================================
-// Navigation tuning values
-// These are initial software values and MUST be calibrated on the real maze.
-// ==========================================
+/* ================= SETTINGS ================= */
+
 #define ECHO_TIMEOUT 25000UL
+#define MAX_DISTANCE 200.0
 
-#define FRONT_WALL_DISTANCE_CM 22.0f
-#define FRONT_CLEAR_DISTANCE_CM 32.0f
-#define SIDE_OPEN_DISTANCE_CM 45.0f
-#define SIDE_TARGET_DISTANCE_CM 12.0f
+#define CAR_SPEED 100
+#define TURN_SPEED 100
 
-#define MAZE_FORWARD_SPEED 110
-#define MAZE_TURN_SPEED 100
-#define MAZE_MAX_CORRECTION 35
-#define MAZE_STEERING_KP 2.0f
+#define TURN_90_MS 650
+#define EXIT_FORWARD_MS 1000
 
-#define TURN_TIMEOUT_MS 2200UL
-#define LOADING_CONFIRMATION_COUNT 3
-#define TURN_CLEAR_CONFIRMATION_COUNT 2
+#define SENSOR_INTERVAL_MS 80
 
-// ==========================================
-// Internal states
-// ==========================================
-enum MazeMotionState
+/* ================= STATES ================= */
+
+typedef enum
 {
-    MOTION_DRIVING,
-    MOTION_TURNING
-};
+    MAZE_NAVIGATING,
+    MAZE_TURNING,
+    MAZE_EXIT_FORWARD,
+    MAZE_EXIT_TURNING,
+    MAZE_WAITING
+} MazeState;
 
-enum MazeTurnDirection
+/* ================= VARIABLES ================= */
+
+static MazeState currentState = MAZE_WAITING;
+
+static MazeRobot selectedStart = MAZE_START_A;
+
+static unsigned long stateStartTime = 0;
+static unsigned long lastSensorRead = 0;
+
+static bool mazeWasActive = false;
+static bool resumePending = false;
+static bool hasStartedOnce = false;
+
+/* ================= DISTANCES ================= */
+
+typedef struct
 {
-    TURN_LEFT,
-    TURN_RIGHT
-};
+    float left;
+    float front;
+    float right;
+} MazeDistances;
 
-static MazeRobot selectedRobot = MAZE_ROBOT_A;
-static MazeStatus mazeStatus = MAZE_IDLE;
-static MazeMotionState motionState = MOTION_DRIVING;
-static MazeTurnDirection turnDirection = TURN_LEFT;
+/* ================= ULTRASONIC ================= */
 
-static unsigned long turnStartTime = 0;
-static uint8_t loadingOpenCount = 0;
-static uint8_t turnClearCount = 0;
-
-// ==========================================
-// Ultrasonic low-level reading
-// ==========================================
-static float Ultrasonic_ReadDistance(uint8_t trigPin, uint8_t echoPin)
+static float ReadDistance(int trigPin, int echoPin)
 {
     digitalWrite(trigPin, LOW);
     delayMicroseconds(2);
 
     digitalWrite(trigPin, HIGH);
     delayMicroseconds(10);
+
     digitalWrite(trigPin, LOW);
 
-    unsigned long duration = pulseIn(echoPin, HIGH, ECHO_TIMEOUT);
+    unsigned long duration = pulseIn(
+        echoPin,
+        HIGH,
+        ECHO_TIMEOUT);
 
     if (duration == 0)
-        return -1.0f;
-
-    return (duration * 0.0343f) / 2.0f;
-}
-
-// A missing echo is treated as open space for navigation.
-// This assumption must be checked with the actual sensor model and test track.
-static bool IsOpen(float distance, float openThreshold)
-{
-    return (distance < 0.0f || distance > openThreshold);
-}
-
-static bool IsWall(float distance, float wallThreshold)
-{
-    return (distance >= 0.0f && distance <= wallThreshold);
-}
-
-// ==========================================
-// Motor/navigation helpers
-// ==========================================
-static void Maze_BeginTurn(MazeTurnDirection direction)
-{
-    turnDirection = direction;
-    motionState = MOTION_TURNING;
-    turnStartTime = millis();
-    turnClearCount = 0;
-}
-
-static void Maze_UpdateTurn(const MazeDistances &distances)
-{
-    if (turnDirection == TURN_RIGHT)
-        Car_Move(MAZE_TURN_SPEED, -MAZE_TURN_SPEED);
-    else
-        Car_Move(-MAZE_TURN_SPEED, MAZE_TURN_SPEED);
-
-    // Stop the turn only after the front sensor repeatedly sees clear space.
-    if (IsOpen(distances.front, FRONT_CLEAR_DISTANCE_CM))
-        turnClearCount++;
-    else
-        turnClearCount = 0;
-
-    if (turnClearCount >= TURN_CLEAR_CONFIRMATION_COUNT)
     {
-        Car_Stop();
-        motionState = MOTION_DRIVING;
-        turnClearCount = 0;
-        loadingOpenCount = 0;
+        return MAX_DISTANCE;
+    }
+
+    float distance = duration * 0.0343 / 2.0;
+
+    if (distance > MAX_DISTANCE)
+    {
+        distance = MAX_DISTANCE;
+    }
+
+    return distance;
+}
+
+static MazeDistances Maze_ReadDistances()
+{
+    MazeDistances distances;
+
+    distances.left = ReadDistance(
+        LEFT_TRIG_PIN,
+        LEFT_ECHO_PIN);
+
+    distances.front = ReadDistance(
+        FRONT_TRIG_PIN,
+        FRONT_ECHO_PIN);
+
+    distances.right = ReadDistance(
+        RIGHT_TRIG_PIN,
+        RIGHT_ECHO_PIN);
+
+    return distances;
+}
+
+/* ================= MOTOR CONTROL ================= */
+
+static void Maze_MoveForward()
+{
+    Car_Move(CAR_SPEED, CAR_SPEED);
+}
+
+static void Maze_TurnLeft()
+{
+    Car_Move(-TURN_SPEED, TURN_SPEED);
+}
+
+static void Maze_TurnRight()
+{
+    Car_Move(TURN_SPEED, -TURN_SPEED);
+}
+
+/* ================= NAVIGATION ================= */
+
+static void Maze_Navigate()
+{
+    if (millis() - lastSensorRead < SENSOR_INTERVAL_MS)
+    {
         return;
     }
 
-    if (millis() - turnStartTime >= TURN_TIMEOUT_MS)
+    lastSensorRead = millis();
+
+    MazeDistances distances = Maze_ReadDistances();
+
+    Serial.print("Left: ");
+    Serial.print(distances.left);
+
+    Serial.print(" | Front: ");
+    Serial.print(distances.front);
+
+    Serial.print(" | Right: ");
+    Serial.println(distances.right);
+
+    // Continue forward if front has the greatest distance
+    if (
+        distances.front >= distances.left &&
+        distances.front >= distances.right)
+    {
+        Maze_MoveForward();
+        return;
+    }
+
+    // Turn left if left has the greatest distance
+    if (
+        distances.left > distances.front &&
+        distances.left > distances.right)
     {
         Car_Stop();
-        mazeStatus = MAZE_ERROR;
-        Serial.println("MAZE ERROR: Turn timeout");
+
+        Maze_TurnLeft();
+
+        currentState = MAZE_TURNING;
+        stateStartTime = millis();
+
+        Serial.println("Turning LEFT");
+
+        return;
     }
+
+    // Turn right if right has the greatest distance
+    if (
+        distances.right > distances.front &&
+        distances.right > distances.left)
+    {
+        Car_Stop();
+
+        Maze_TurnRight();
+
+        currentState = MAZE_TURNING;
+        stateStartTime = millis();
+
+        Serial.println("Turning RIGHT");
+
+        return;
+    }
+
+    Maze_MoveForward();
 }
 
-static void Maze_DriveCorridor(const MazeDistances &distances)
+/* ================= NORMAL TURN ================= */
+
+static void Maze_HandleTurning()
 {
-    float correction = 0.0f;
-    bool leftValid = distances.left >= 0.0f;
-    bool rightValid = distances.right >= 0.0f;
-
-    // Keep the robot approximately centered when both side walls are visible.
-    if (leftValid && rightValid &&
-        !IsOpen(distances.left, SIDE_OPEN_DISTANCE_CM) &&
-        !IsOpen(distances.right, SIDE_OPEN_DISTANCE_CM))
+    if (millis() - stateStartTime >= TURN_90_MS)
     {
-        correction = (distances.right - distances.left) * MAZE_STEERING_KP;
-    }
-    // If only the left wall is visible, keep a fixed gap from it.
-    else if (leftValid && !IsOpen(distances.left, SIDE_OPEN_DISTANCE_CM))
-    {
-        correction = (SIDE_TARGET_DISTANCE_CM - distances.left) * MAZE_STEERING_KP;
-    }
-    // If only the right wall is visible, keep a fixed gap from it.
-    else if (rightValid && !IsOpen(distances.right, SIDE_OPEN_DISTANCE_CM))
-    {
-        correction = (distances.right - SIDE_TARGET_DISTANCE_CM) * MAZE_STEERING_KP;
-    }
+        Car_Stop();
 
-    correction = constrain(correction,
-                           (float)-MAZE_MAX_CORRECTION,
-                           (float)MAZE_MAX_CORRECTION);
+        currentState = MAZE_NAVIGATING;
+        lastSensorRead = millis();
 
-    int leftSpeed = MAZE_FORWARD_SPEED + (int)correction;
-    int rightSpeed = MAZE_FORWARD_SPEED - (int)correction;
-
-    Car_Move(leftSpeed, rightSpeed);
+        Serial.println("Turn completed");
+    }
 }
 
-// ==========================================
-// Public initialization and control
-// ==========================================
+/* ================= LOADING ZONE EXIT ================= */
+
+static void Maze_StartExitManeuver()
+{
+    Car_Stop();
+
+    currentState = MAZE_EXIT_FORWARD;
+    stateStartTime = millis();
+
+    Maze_MoveForward();
+
+    Serial.println("Starting Loading Zone exit maneuver");
+}
+
+static void Maze_HandleExitForward()
+{
+    if (millis() - stateStartTime >= EXIT_FORWARD_MS)
+    {
+        Car_Stop();
+
+        stateStartTime = millis();
+
+        currentState = MAZE_EXIT_TURNING;
+
+        if (selectedStart == MAZE_START_A)
+        {
+            Maze_TurnLeft();
+
+            Serial.println("Exit: Turning LEFT (Route A)");
+        }
+        else
+        {
+            Maze_TurnRight();
+
+            Serial.println("Exit: Turning RIGHT (Route B)");
+        }
+    }
+}
+
+static void Maze_HandleExitTurning()
+{
+    if (millis() - stateStartTime >= TURN_90_MS)
+    {
+        Car_Stop();
+
+        currentState = MAZE_NAVIGATING;
+        lastSensorRead = millis();
+
+        Serial.println("Exit maneuver completed");
+
+        Serial.println("Maze navigation resumed");
+    }
+}
+
+/* ================= INITIALIZATION ================= */
+
 void Maze_Init()
 {
     pinMode(LEFT_TRIG_PIN, OUTPUT);
@@ -179,168 +276,112 @@ void Maze_Init()
     pinMode(RIGHT_TRIG_PIN, OUTPUT);
     pinMode(RIGHT_ECHO_PIN, INPUT);
 
-    digitalWrite(LEFT_TRIG_PIN, LOW);
-    digitalWrite(FRONT_TRIG_PIN, LOW);
-    digitalWrite(RIGHT_TRIG_PIN, LOW);
-
-    mazeStatus = MAZE_IDLE;
-    motionState = MOTION_DRIVING;
-    loadingOpenCount = 0;
-    turnClearCount = 0;
-
-    Car_Stop();
-}
-
-void Maze_Start(MazeRobot robot)
-{
-    selectedRobot = robot;
-    mazeStatus = MAZE_NAVIGATING_TO_LOADING;
-    motionState = MOTION_DRIVING;
-    loadingOpenCount = 0;
-    turnClearCount = 0;
-
     Car_Stop();
 
-    Serial.print("Maze started: Robot ");
-    Serial.println(selectedRobot == MAZE_ROBOT_A ? "A" : "B");
+    currentState = MAZE_WAITING;
+
+    selectedStart = MAZE_START_A;
+
+    mazeWasActive = false;
+    resumePending = false;
+    hasStartedOnce = false;
+
+    Serial.println("Maze initialized");
 }
 
-void Maze_Update()
-{
-    if (mazeStatus != MAZE_NAVIGATING_TO_LOADING &&
-        mazeStatus != MAZE_NAVIGATING_TO_EXIT)
-    {
-        return;
-    }
-
-    MazeDistances distances = Maze_ReadDistances();
-
-    if (motionState == MOTION_TURNING)
-    {
-        Maze_UpdateTurn(distances);
-        return;
-    }
-
-    bool frontBlocked = IsWall(distances.front, FRONT_WALL_DISTANCE_CM);
-    bool leftOpen = IsOpen(distances.left, SIDE_OPEN_DISTANCE_CM);
-    bool rightOpen = IsOpen(distances.right, SIDE_OPEN_DISTANCE_CM);
-
-    // The central Loading Zone is the only intentionally widened T-shaped area
-    // shown in the supplied track drawing. Confirm it over multiple readings.
-    if (leftOpen && rightOpen)
-        loadingOpenCount++;
-    else
-        loadingOpenCount = 0;
-
-    if (mazeStatus == MAZE_NAVIGATING_TO_LOADING &&
-        loadingOpenCount >= LOADING_CONFIRMATION_COUNT)
-    {
-        Car_Stop();
-        mazeStatus = MAZE_WAITING_FOR_LOADING;
-        loadingOpenCount = 0;
-        Serial.println("Loading Zone detected. Waiting for manual loading.");
-        return;
-    }
-
-    if (frontBlocked)
-    {
-        // At a normal bend, only one side should open. A/B mirroring is handled
-        // automatically because the sensor readings determine the turn direction.
-        if (leftOpen && !rightOpen)
-            Maze_BeginTurn(TURN_LEFT);
-        else if (rightOpen && !leftOpen)
-            Maze_BeginTurn(TURN_RIGHT);
-        else
-        {
-            Car_Stop();
-            mazeStatus = MAZE_ERROR;
-            Serial.println("MAZE ERROR: Cannot determine the next corridor direction");
-        }
-
-        return;
-    }
-
-    Maze_DriveCorridor(distances);
-}
-
-void Maze_ResumeAfterLoading()
-{
-    if (mazeStatus != MAZE_WAITING_FOR_LOADING)
-        return;
-
-    // The robot is expected to be manually positioned facing the outgoing path.
-    mazeStatus = MAZE_NAVIGATING_TO_EXIT;
-    motionState = MOTION_DRIVING;
-    loadingOpenCount = 0;
-    turnClearCount = 0;
-
-    Car_Stop();
-    Serial.println("Leaving Loading Zone: autonomous navigation resumed.");
-}
-
-void Maze_NotifyExitReached()
-{
-    if (mazeStatus != MAZE_NAVIGATING_TO_EXIT)
-        return;
-
-    Car_Stop();
-    mazeStatus = MAZE_FINISHED;
-    Serial.println("Maze completed: Exit reached.");
-}
+/* ================= STOP ================= */
 
 void Maze_Stop()
 {
     Car_Stop();
-    mazeStatus = MAZE_IDLE;
-    motionState = MOTION_DRIVING;
-    loadingOpenCount = 0;
-    turnClearCount = 0;
+
+    currentState = MAZE_WAITING;
+
+    mazeWasActive = false;
+    resumePending = false;
+    hasStartedOnce = false;
 }
 
-MazeStatus Maze_GetStatus()
+/* ================= MAIN UPDATE ================= */
+
+void Maze_Update(
+    ControllerData controller,
+    bool mazeModeActive,
+    bool manualModeActive,
+    MazeRobot route)
 {
-    return mazeStatus;
-}
+    // Keep the selected route updated
+    selectedStart = route;
 
-// ==========================================
-// Existing ultrasonic public functions
-// ==========================================
-MazeDistances Maze_ReadDistances()
-{
-    MazeDistances distances;
+    // Maze mode is inactive
+    if (!mazeModeActive)
+    {
+        // Remember that the robot entered Manual Mode
+        // after previously running Maze Mode.
+        if (mazeWasActive && manualModeActive)
+        {
+            resumePending = true;
 
-    distances.left = Ultrasonic_ReadDistance(LEFT_TRIG_PIN, LEFT_ECHO_PIN);
-    delay(60);
+            Serial.println("Maze paused for Manual Mode");
+        }
 
-    distances.front = Ultrasonic_ReadDistance(FRONT_TRIG_PIN, FRONT_ECHO_PIN);
-    delay(60);
+        mazeWasActive = false;
 
-    distances.right = Ultrasonic_ReadDistance(RIGHT_TRIG_PIN, RIGHT_ECHO_PIN);
+        Car_Stop();
 
-    return distances;
-}
+        return;
+    }
 
-void Maze_PrintDistances()
-{
-    MazeDistances distances = Maze_ReadDistances();
+    // Detect entering Maze Mode
+    if (!mazeWasActive)
+    {
+        mazeWasActive = true;
 
-    Serial.print("Left: ");
-    if (distances.left < 0.0f)
-        Serial.print("No Echo");
-    else
-        Serial.print(distances.left);
+        // First Maze run
+        if (!hasStartedOnce)
+        {
+            hasStartedOnce = true;
 
-    Serial.print(" cm | Front: ");
-    if (distances.front < 0.0f)
-        Serial.print("No Echo");
-    else
-        Serial.print(distances.front);
+            currentState = MAZE_NAVIGATING;
+            lastSensorRead = millis();
 
-    Serial.print(" cm | Right: ");
-    if (distances.right < 0.0f)
-        Serial.print("No Echo");
-    else
-        Serial.print(distances.right);
+            Serial.println("Maze Started");
 
-    Serial.println(" cm");
+            return;
+        }
+
+        // Returning from Manual Mode
+        if (resumePending)
+        {
+            resumePending = false;
+
+            Maze_StartExitManeuver();
+
+            return;
+        }
+    }
+
+    // Execute current state
+    switch (currentState)
+    {
+    case MAZE_NAVIGATING:
+        Maze_Navigate();
+        break;
+
+    case MAZE_TURNING:
+        Maze_HandleTurning();
+        break;
+
+    case MAZE_EXIT_FORWARD:
+        Maze_HandleExitForward();
+        break;
+
+    case MAZE_EXIT_TURNING:
+        Maze_HandleExitTurning();
+        break;
+
+    case MAZE_WAITING:
+        Car_Stop();
+        break;
+    }
 }

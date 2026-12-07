@@ -2,6 +2,7 @@
 #include <Wire.h>
 #include <Adafruit_PWMServoDriver.h>
 
+
 // PCA9685
 static Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver(0x40);
 
@@ -10,27 +11,18 @@ static Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver(0x40);
 #define SHOULDER_CHANNEL 1
 #define GRIPPER_CHANNEL 2
 
-// Servo pulse limits (temporary values)
+// Servo pulse limits
 #define SERVO_MIN 500
 #define SERVO_MAX 2500
-
-#define BASE_MIN_ANGLE 0
-#define BASE_MAX_ANGLE 180
-
-#define SHOULDER_MIN_ANGLE 0
-#define SHOULDER_MAX_ANGLE 180
-
-#define GRIPPER_MIN_ANGLE 0
-#define GRIPPER_MAX_ANGLE 180
 
 // Movement settings
 #define ARM_STEP 4
 #define ARM_UPDATE_INTERVAL 20
 
-// deafult servo angles
-static int baseAngle = 90;
-static int shoulderAngle = 90;
-static int gripperAngle = 90;
+// Default servo angles
+static int baseAngle = 0;
+static int shoulderAngle = 0;
+static int gripperAngle = 0;
 
 // Last written angles
 static int lastBaseAngle = -1;
@@ -81,21 +73,21 @@ void Arm_Update(ControllerData input)
     int previousShoulder = shoulderAngle;
     int previousGripper = gripperAngle;
 
-    // Base
+    // Base: Square / Circle
     if (input.baseRight && !input.baseLeft)
         baseAngle += ARM_STEP;
 
     else if (input.baseLeft && !input.baseRight)
         baseAngle -= ARM_STEP;
 
-    // Shoulder
+    // Shoulder: L1 / L2
     if (input.shoulderUp && !input.shoulderDown)
         shoulderAngle += ARM_STEP;
 
     else if (input.shoulderDown && !input.shoulderUp)
         shoulderAngle -= ARM_STEP;
 
-    // Gripper
+    // Gripper: R2 / R1
     if (input.gripperOpen && !input.gripperClose)
         gripperAngle += ARM_STEP;
 
