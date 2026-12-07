@@ -4,7 +4,6 @@
 #include "Car.h"
 #include "ManualMode.h"
 #include "LineFollower.h"
-#include "RGBLed.h"
 #include "Maze.h"
 
 static RobotMode currentMode = MODE_MANUAL;
@@ -102,9 +101,6 @@ void ModeManager_Init()
     ManualMode_Init();
     LineFollower_Init();
 
-    RGBLed_Init();
-    RGBLed_Update(currentMode, modeRunning);
-
     ModeManager_PrintStatus();
 }
 
@@ -137,8 +133,6 @@ void ModeManager_Update()
             false,
             false,
             selectedRouteB ? MAZE_START_B : MAZE_START_A);
-
-        RGBLed_Update(currentMode, modeRunning);
 
         return;
     }
@@ -249,9 +243,6 @@ void ModeManager_Update()
     {
         Car_Stop();
     }
-
-    // Update RGB LED
-    RGBLed_Update(currentMode, modeRunning);
 
     // Save button states
     previousModeButton = input.modeButton;
