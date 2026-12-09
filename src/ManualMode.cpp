@@ -1,12 +1,16 @@
 #include "ManualMode.h"
 #include "Controller.h"
 #include "Car.h"
+#include "Arm.h"
 
 #define MAX_SPEED 255
 
 void ManualMode_Init()
 {
     Car_Stop();
+
+    // Initialize Arm Hardware
+    Arm_Init();
 }
 
 void ManualMode_Update()
@@ -20,15 +24,19 @@ void ManualMode_Update()
         return;
     }
 
+    // Update Arm
+    Arm_Update(input);
+    Arm_ApplyOutputs();
+
     // D-Pad Control
     int throttle = 0;
     int steering = 0;
 
     if (input.carForward)
-        throttle = MAX_SPEED;
+        throttle = -MAX_SPEED;
 
     else if (input.carBackward)
-        throttle = -MAX_SPEED;
+        throttle = MAX_SPEED;
 
     if (input.carTurnRight)
         steering = MAX_SPEED;

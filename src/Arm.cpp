@@ -2,7 +2,6 @@
 #include <Wire.h>
 #include <Adafruit_PWMServoDriver.h>
 
-
 // PCA9685
 static Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver(0x40);
 
@@ -12,11 +11,11 @@ static Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver(0x40);
 #define GRIPPER_CHANNEL 2
 
 // Servo pulse limits
-#define SERVO_MIN 500
-#define SERVO_MAX 2500
+#define SERVO_MIN 700
+#define SERVO_MAX 2300
 
 // Movement settings
-#define ARM_STEP 4
+#define ARM_STEP 2
 #define ARM_UPDATE_INTERVAL 20
 
 // Default servo angles

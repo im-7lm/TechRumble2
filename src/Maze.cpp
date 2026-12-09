@@ -327,8 +327,6 @@ void Maze_Update(
 
         mazeWasActive = false;
 
-        Car_Stop();
-
         return;
     }
 

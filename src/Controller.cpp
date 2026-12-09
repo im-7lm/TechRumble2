@@ -42,8 +42,8 @@ void Controller_Update()
     controllerData.baseRight = PS4.Circle();
 
     // Arm - Gripper
-    controllerData.gripperOpen = PS4.R2();
-    controllerData.gripperClose = PS4.R1();
+    controllerData.gripperOpen = PS4.R2();  // R2
+    controllerData.gripperClose = PS4.R1(); // R1
 
     // System Controls
     controllerData.modeButton = PS4.Options();
