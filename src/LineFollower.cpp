@@ -7,59 +7,25 @@
 //                  CONFIGURATION
 // =================================================
 
-// IR Sensor Pins (Left to Right)
+// IR Sensors (Left to Right)
 #define S1_PIN 36
 #define S2_PIN 39
 #define S3_PIN 34
 #define S4_PIN 35
 #define S5_PIN 32
 
-#define SENSOR_COUNT 5
-
 // Sensor Logic
 #define BLACK HIGH
 
-// Sensor Weights (Left to Right)
-const int SENSOR_WEIGHTS[SENSOR_COUNT] = {
-    -2, -1, 0, 1, 2};
+// Motor Speeds
+#define BASE_SPEED 200
+#define TURN_SPEED 170
+#define SHARP_TURN_SPEED 210
 
-// PID Constants
-float KP = 30.0;
-float KI = 20.0;
-float KD = 0.0;
-
-// Motor Configuration
-#define BASE_SPEED 100
-#define MAX_SPEED 255
-
-// Control Configuration
-#define CONTROL_INTERVAL 10
-
-// Integral Limit (Anti-Windup)
-#define INTEGRAL_LIMIT 50.0
-
-// =================================================
-//                  INTERNAL VARIABLES
-// =================================================
-
-static float error = 0.0;
-static float previousError = 0.0;
-static float integral = 0.0;
-
-static unsigned long previousTime = 0;
-
-// =================================================
-//                  HELPER FUNCTIONS
-// =================================================
-
-static int ClampSpeed(int speed)
-{
-    return constrain(speed, -MAX_SPEED, MAX_SPEED);
-}
-
-// =================================================
-//                  INITIALIZATION
-// =================================================
+static int lastDirection = 0;
+// -1 = Left
+//  1 = Right
+//  0 = Straight
 
 void LineFollower_Init()
 {
@@ -69,127 +35,62 @@ void LineFollower_Init()
     pinMode(S4_PIN, INPUT);
     pinMode(S5_PIN, INPUT);
 
-    error = 0;
-    previousError = 0;
-    integral = 0;
+    lastDirection = 0;
 
-    previousTime = millis();
-
-    Car_Stop();
+    Serial.println("Line Follower Initialized");
 }
-
-// =================================================
-//                  SENSOR READING
-// =================================================
-
-static void ReadSensors(bool sensors[])
-{
-    sensors[0] = (digitalRead(S1_PIN) == BLACK);
-    sensors[1] = (digitalRead(S2_PIN) == BLACK);
-    sensors[2] = (digitalRead(S3_PIN) == BLACK);
-    sensors[3] = (digitalRead(S4_PIN) == BLACK);
-    sensors[4] = (digitalRead(S5_PIN) == BLACK);
-}
-
-// =================================================
-//                  ERROR CALCULATION
-// =================================================
-
-static bool CalculateError(bool sensors[])
-{
-    int weightedSum = 0;
-    int activeSensors = 0;
-
-    for (int i = 0; i < SENSOR_COUNT; i++)
-    {
-        if (sensors[i])
-        {
-            weightedSum += SENSOR_WEIGHTS[i];
-            activeSensors++;
-        }
-    }
-
-    if (activeSensors == 0)
-    {
-        return false;
-    }
-
-    error = (float)weightedSum / activeSensors;
-
-    return true;
-}
-
-// =================================================
-//                  PID CALCULATION
-// =================================================
-
-static float CalculatePID(float deltaTime, bool lineDetected)
-{
-    float P = KP * error;
-
-    if (!lineDetected)
-    {
-        return P;
-    }
-
-    integral += error * deltaTime;
-
-    integral = constrain(
-        integral,
-        -INTEGRAL_LIMIT,
-        INTEGRAL_LIMIT);
-
-    float I = KI * integral;
-
-    float derivative = (error - previousError) / deltaTime;
-
-    float D = KD * derivative;
-
-    return P + I + D;
-}
-
-// =================================================
-//                  MOTOR CONTROL
-// =================================================
-
-static void ApplyMotorSpeed(float correction)
-{
-    int leftSpeed = BASE_SPEED + correction;
-    int rightSpeed = BASE_SPEED - correction;
-
-    leftSpeed = ClampSpeed(leftSpeed);
-    rightSpeed = ClampSpeed(rightSpeed);
-
-    Car_Move(leftSpeed, rightSpeed);
-}
-
-// =================================================
-//                  MAIN UPDATE
-// =================================================
 
 void LineFollower_Update()
 {
-    unsigned long currentTime = millis();
+    bool s1 = (digitalRead(S1_PIN) == BLACK);
+    bool s2 = (digitalRead(S2_PIN) == BLACK);
+    bool s3 = (digitalRead(S3_PIN) == BLACK);
+    bool s4 = (digitalRead(S4_PIN) == BLACK);
+    bool s5 = (digitalRead(S5_PIN) == BLACK);
 
-    if (currentTime - previousTime < CONTROL_INTERVAL)
-        return;
-
-    float deltaTime = (currentTime - previousTime) / 1000.0;
-
-    previousTime = currentTime;
-
-    bool sensors[SENSOR_COUNT];
-
-    ReadSensors(sensors);
-
-    bool lineDetected = CalculateError(sensors);
-
-    float correction = CalculatePID(deltaTime, lineDetected);
-
-    ApplyMotorSpeed(correction);
-
-    if (lineDetected)
+    if (s3)
     {
-        previousError = error;
+        Car_Move(-BASE_SPEED, -BASE_SPEED);
+        lastDirection = 0;
+    }
+
+    else if (s2)
+    {
+        Car_Move(-TURN_SPEED, -BASE_SPEED);
+        lastDirection = -1;
+    }
+
+    else if (s4)
+    {
+        Car_Move(-BASE_SPEED, -TURN_SPEED);
+        lastDirection = 1;
+    }
+
+    else if (s1)
+    {
+        Car_Move(SHARP_TURN_SPEED, -SHARP_TURN_SPEED);
+        lastDirection = -1;
+    }
+
+    else if (s5)
+    {
+        Car_Move(-SHARP_TURN_SPEED, SHARP_TURN_SPEED);
+        lastDirection = 1;
+    }
+
+    else
+    {
+        if (lastDirection == -1)
+        {
+            Car_Move(SHARP_TURN_SPEED, -SHARP_TURN_SPEED);
+        }
+        else if (lastDirection == 1)
+        {
+            Car_Move(-SHARP_TURN_SPEED, SHARP_TURN_SPEED);
+        }
+        else
+        {
+            Car_Move(-BASE_SPEED, -BASE_SPEED);
+        }
     }
 }

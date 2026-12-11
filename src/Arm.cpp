@@ -19,9 +19,9 @@ static Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver(0x40);
 #define ARM_UPDATE_INTERVAL 20
 
 // Default servo angles
-static int baseAngle = 0;
-static int shoulderAngle = 0;
-static int gripperAngle = 0;
+static int baseAngle = 120;
+static int shoulderAngle = 180;
+static int gripperAngle = 132;
 
 // Last written angles
 static int lastBaseAngle = -1;

@@ -1,8 +1,6 @@
 #include "Car.h"
 
-// ==========================================
 // Pin Configuration
-// ==========================================
 
 // Left Channel
 #define LEFT_IN1 19
@@ -14,9 +12,7 @@
 #define RIGHT_IN2 4
 #define RIGHT_PWM 17
 
-// ==========================================
 // PWM Configuration
-// ==========================================
 
 #define PWM_FREQUENCY 5000
 #define PWM_RESOLUTION 8
@@ -26,16 +22,12 @@
 #define LEFT_PWM_CHANNEL 0
 #define RIGHT_PWM_CHANNEL 1
 
-// ==========================================
 // Motor Direction Configuration
-// ==========================================
 
 #define LEFT_INVERTED false
 #define RIGHT_INVERTED false
 
-// ==========================================
 // Motor Control Function
-// ==========================================
 
 static void Motor_Write(
     uint8_t in1,

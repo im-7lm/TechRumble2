@@ -17,8 +17,6 @@ static bool previousRouteSelectButton = false;
 // Default route is A
 static bool selectedRouteB = false;
 
-/* ================= MODE NAME ================= */
-
 static const char *ModeManager_GetModeName()
 {
     switch (currentMode)
@@ -36,8 +34,6 @@ static const char *ModeManager_GetModeName()
         return "UNKNOWN";
     }
 }
-
-/* ================= STATUS ================= */
 
 static void ModeManager_PrintStatus()
 {
@@ -62,8 +58,6 @@ static void ModeManager_PrintStatus()
     Serial.println("-------------------------");
 }
 
-/* ================= NEXT MODE ================= */
-
 static void ModeManager_NextMode()
 {
     switch (currentMode)
@@ -81,8 +75,6 @@ static void ModeManager_NextMode()
         break;
     }
 }
-
-/* ================= INITIALIZATION ================= */
 
 void ModeManager_Init()
 {
@@ -104,14 +96,10 @@ void ModeManager_Init()
     ModeManager_PrintStatus();
 }
 
-/* ================= ROUTE SELECTION ================= */
-
 bool ModeManager_IsMazeRouteBSelected()
 {
     return selectedRouteB;
 }
-
-/* ================= UPDATE ================= */
 
 void ModeManager_Update()
 {
@@ -200,8 +188,6 @@ void ModeManager_Update()
         ModeManager_PrintStatus();
     }
 
-    /* ================= MAZE UPDATE ================= */
-
     bool mazeModeActive =
         (currentMode == MODE_MAZE_SOLVER && modeRunning);
 
@@ -213,8 +199,6 @@ void ModeManager_Update()
         mazeModeActive,
         manualModeActive,
         selectedRouteB ? MAZE_START_B : MAZE_START_A);
-
-    /* ================= EXECUTE MODE ================= */
 
     if (modeRunning)
     {
@@ -234,7 +218,7 @@ void ModeManager_Update()
 
         case MODE_MAZE_SOLVER:
 
-            // Maze_Update() already called above.
+            // Maze_Update()
 
             break;
         }
