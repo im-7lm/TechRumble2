@@ -1,7 +1,5 @@
 #include "Car.h"
 
-// Pin Configuration
-
 // Left Channel
 #define LEFT_IN1 19
 #define LEFT_IN2 18
@@ -12,7 +10,7 @@
 #define RIGHT_IN2 4
 #define RIGHT_PWM 17
 
-// PWM Configuration
+// PWM
 
 #define PWM_FREQUENCY 5000
 #define PWM_RESOLUTION 8
@@ -22,12 +20,8 @@
 #define LEFT_PWM_CHANNEL 0
 #define RIGHT_PWM_CHANNEL 1
 
-// Motor Direction Configuration
-
 #define LEFT_INVERTED false
 #define RIGHT_INVERTED false
-
-// Motor Control Function
 
 static void Motor_Write(
     uint8_t in1,
@@ -36,14 +30,11 @@ static void Motor_Write(
     int speed,
     bool inverted)
 {
-    // Apply inversion
     if (inverted)
         speed = -speed;
 
-    // Limit speed
     speed = constrain(speed, -PWM_MAX, PWM_MAX);
 
-    // Stop motor
     if (speed == 0)
     {
         digitalWrite(in1, LOW);
@@ -68,13 +59,8 @@ static void Motor_Write(
         digitalWrite(in2, HIGH);
     }
 
-    // Apply PWM
     ledcWrite(pwmChannel, abs(speed));
 }
-
-// ==========================================
-// Initialize Car
-// ==========================================
 
 void Car_Init()
 {
@@ -97,10 +83,6 @@ void Car_Init()
     Car_Stop();
 }
 
-// ==========================================
-// Move Car
-// ==========================================
-
 void Car_Move(int leftSpeed, int rightSpeed)
 {
     leftSpeed = constrain(leftSpeed, -PWM_MAX, PWM_MAX);
@@ -122,10 +104,6 @@ void Car_Move(int leftSpeed, int rightSpeed)
         rightSpeed,
         RIGHT_INVERTED);
 }
-
-// ==========================================
-// Stop Car
-// ==========================================
 
 void Car_Stop()
 {

@@ -1,8 +1,6 @@
 #include "Maze.h"
 #include "Car.h"
 
-/* ================= SENSOR PINS ================= */
-
 #define LEFT_TRIG_PIN 25
 #define LEFT_ECHO_PIN 14
 
@@ -11,8 +9,6 @@
 
 #define RIGHT_TRIG_PIN 26
 #define RIGHT_ECHO_PIN 13
-
-/* ================= SETTINGS ================= */
 
 #define ECHO_TIMEOUT 25000UL
 
@@ -28,8 +24,6 @@
 #define EXIT_FORWARD_MS 1000
 
 #define SENSOR_INTERVAL_MS 100
-
-/* ================= STATES ================= */
 
 typedef enum
 {
@@ -53,16 +47,12 @@ static bool hasStartedOnce = false;
 
 static bool turnLeft = false;
 
-/* ================= DISTANCES ================= */
-
 typedef struct
 {
     float left;
     float front;
     float right;
 } MazeDistances;
-
-/* ================= ULTRASONIC ================= */
 
 static float ReadDistance(int trigPin, int echoPin)
 {
@@ -107,8 +97,6 @@ static MazeDistances Maze_ReadDistances()
     return d;
 }
 
-/* ================= MOTOR CONTROL ================= */
-
 // Forward direction
 static void Maze_MoveForward()
 {
@@ -125,8 +113,6 @@ static void Maze_TurnRight()
     Car_Move(-LEFT_TURN_SPEED, RIGHT_TURN_SPEED);
 }
 
-/* ================= NAVIGATION ================= */
-
 static void Maze_Navigate()
 {
     if (millis() - lastSensorRead < SENSOR_INTERVAL_MS)
@@ -136,7 +122,6 @@ static void Maze_Navigate()
 
     MazeDistances d = Maze_ReadDistances();
 
-    // Stop if front sensor has no valid reading
     if (d.front < 0)
     {
         Car_Stop();
@@ -144,7 +129,6 @@ static void Maze_Navigate()
         return;
     }
 
-    // Front is blocked
     if (d.front < FRONT_STOP_CM)
     {
         Car_Stop();
@@ -174,13 +158,10 @@ static void Maze_Navigate()
         return;
     }
 
-    // Front is clear
     Serial.println("MOVE FORWARD");
 
     Maze_MoveForward();
 }
-
-/* ================= NORMAL TURN ================= */
 
 static void Maze_HandleTurning()
 {
@@ -194,8 +175,6 @@ static void Maze_HandleTurning()
         Serial.println("TURN COMPLETED");
     }
 }
-
-/* ================= LOADING ZONE ================= */
 
 static void Maze_StartExitManeuver()
 {
@@ -252,8 +231,6 @@ static void Maze_HandleExitTurning()
     }
 }
 
-/* ================= INITIALIZATION ================= */
-
 void Maze_Init()
 {
     pinMode(LEFT_TRIG_PIN, OUTPUT);
@@ -282,8 +259,6 @@ void Maze_Init()
     Serial.println("Maze initialized");
 }
 
-/* ================= STOP ================= */
-
 void Maze_Stop()
 {
     Car_Stop();
@@ -294,8 +269,6 @@ void Maze_Stop()
     resumePending = false;
     hasStartedOnce = false;
 }
-
-/* ================= MAIN UPDATE ================= */
 
 void Maze_Update(
     ControllerData controller,

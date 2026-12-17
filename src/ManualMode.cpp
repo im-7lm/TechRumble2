@@ -9,7 +9,6 @@ void ManualMode_Init()
 {
     Car_Stop();
 
-    // Initialize Arm Hardware
     Arm_Init();
 }
 
@@ -17,7 +16,6 @@ void ManualMode_Update()
 {
     ControllerData input = Controller_GetData();
 
-    // Stop if controller is disconnected
     if (!input.connected)
     {
         Car_Stop();
@@ -44,11 +42,9 @@ void ManualMode_Update()
     else if (input.carTurnLeft)
         steering = -MAX_SPEED;
 
-    // Calculate Motor Speeds
     int leftSpeed = throttle - steering;
     int rightSpeed = throttle + steering;
 
-    // Normalize Motor Speeds
     int maxSpeed = max(abs(leftSpeed), abs(rightSpeed));
 
     if (maxSpeed > MAX_SPEED)

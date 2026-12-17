@@ -3,11 +3,7 @@
 #include "LineFollower.h"
 #include "Car.h"
 
-// =================================================
-//                  CONFIGURATION
-// =================================================
-
-// IR Sensors (Left to Right)
+// IR Sensors left to right
 #define S1_PIN 36
 #define S2_PIN 39
 #define S3_PIN 34
@@ -23,9 +19,6 @@
 #define SHARP_TURN_SPEED 210
 
 static int lastDirection = 0;
-// -1 = Left
-//  1 = Right
-//  0 = Straight
 
 void LineFollower_Init()
 {

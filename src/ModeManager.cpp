@@ -14,7 +14,7 @@ static bool previousModeButton = false;
 static bool previousStartButton = false;
 static bool previousRouteSelectButton = false;
 
-// Default route is A
+// default route is A
 static bool selectedRouteB = false;
 
 static const char *ModeManager_GetModeName()
@@ -105,7 +105,6 @@ void ModeManager_Update()
 {
     ControllerData input = Controller_GetData();
 
-    // Controller disconnected
     if (!input.connected)
     {
         Car_Stop();
@@ -125,7 +124,6 @@ void ModeManager_Update()
         return;
     }
 
-    // Detect button presses
     bool modePressed =
         input.modeButton && !previousModeButton;
 
@@ -135,7 +133,7 @@ void ModeManager_Update()
     bool routeSelectPressed =
         input.routeSelectButton && !previousRouteSelectButton;
 
-    // Emergency Stop (Share)
+    // Share button ( stop )
     if (input.stopButton)
     {
         if (modeRunning)
@@ -150,7 +148,7 @@ void ModeManager_Update()
         }
     }
 
-    // Select Maze route
+    // select Maze route
     else if (
         routeSelectPressed &&
         currentMode == MODE_MAZE_SOLVER &&
@@ -228,7 +226,6 @@ void ModeManager_Update()
         Car_Stop();
     }
 
-    // Save button states
     previousModeButton = input.modeButton;
     previousStartButton = input.startButton;
     previousRouteSelectButton = input.routeSelectButton;
